@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>초록별 박물관 전시 설계</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#102c24;color:#f8efd8;font:18px system-ui,sans-serif}
+header{text-align:center;padding:18px 12px;background:#194536;border-bottom:3px solid #c7a45c}
+h1{margin:4px;font-size:clamp(22px,5vw,34px);color:#efd28d}h2{color:#efd28d}
+main{max-width:720px;margin:auto;padding:16px}
+.bar{height:12px;background:#365649;border-radius:10px;overflow:hidden;margin:6px 0 14px}.bar i{display:block;height:100%;background:#d8b768;width:0}
+.card{background:#21483a;border:2px solid #b69a5e;border-radius:16px;padding:20px;text-align:center}
+.name{font-size:34px;font-weight:bold;color:#fff5db;margin:6px 0}.wow{color:#efd28d}.memo{color:#c2d2c8;font-size:15px;min-height:20px}
+.opts{display:grid;gap:10px;margin:16px 0}
+button,input,textarea{font:inherit;border-radius:10px;padding:12px;border:1px solid #a88c52}
+button{cursor:pointer;background:#e7c780;color:#183529;font-weight:bold;text-align:left}
+button.sel{background:#fff5db;outline:4px solid #6fd29a}
+button small{display:block;font-weight:normal;opacity:.8}
+input,textarea{width:100%;background:#f8f2e4;color:#16372b}
+.row{display:flex;gap:8px;justify-content:space-between;margin-top:12px}.row button{text-align:center}
+.ghost{background:#365649;color:#f8efd8}
+.room{background:#18372d;border:1px solid #648375;border-radius:12px;padding:12px;margin:10px 0}.room b{color:#efd28d}
+.note{color:#c2d2c8;font-size:14px}
+</style></head><body>
+<header><div style="color:#efd28d;font-size:30px">✦</div><h1>내 박물관, 내가 정해요</h1><div class="note">정답은 없어요. 현이 마음대로 고르면 돼요!</div></header>
+<main>
+<div class="bar"><i id="prog"></i></div>
+<div id="view"></div>
+</main>
+<script>
+const people=[['손정의',2],['빌 게이츠',2],['스티븐 호킹',5],['스티븐 스필버그',4],['토머스 에디슨',3],['마틴 루터 킹',3],['루이 브라유',2],['알베르트 아인슈타인',2],['월트 디즈니',2],['윈스턴 처칠',2],['스티브 잡스',3],['빈센트 반 고흐',3],['헨리 데이비드 소로',5],['호찌민',2],['마오쩌둥',4],['김대중',4],['헬렌 켈러',3],['라이트 형제',5],['레오나르도 다빈치',5],['알베르트 슈바이처',3],['마리아 몬테소리',2],['마이클 잭슨',5],['니콜라 테슬라',5],['아웅산 수치',2],['마이클 조던',10],['박지성',10],['손흥민',10],['찰리 채플린',10]];
+const rooms=[
+ ['lobby','1층 중앙 로비','들어오자마자 보이는 곳'],
+ ['person','2층 인물 전시관','이야기와 사진, 소품'],
+ ['invent','2층 발명품 전시관','만든 것, 발명한 것'],
+ ['art','2층 명화 전시관','그림, 영화, 음악 같은 작품'],
+ ['unknown','아직 모르겠어요','나중에 다시 정할래요']];
+const KEY='gsm-exhibit-plan-v1';let plan={},i=0,custom=false;
+try{plan=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const v=document.getElementById('view');
+function save(){try{localStorage.setItem(KEY,JSON.stringify(plan))}catch(e){}}
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
+function show(){
+ v.replaceChildren();
+ document.getElementById('prog').style.width=Math.min(i,people.length)/people.length*100+'%';
+ if(i>=people.length){result();return}
+ const [n,w]=people[i],p=plan[n]||{};
+ const c=el('div','card');
+ c.append(el('div','note',(i+1)+' / '+people.length),el('div','name',n),el('div','wow','★ WOW '+w),
+  el('div','memo','이 사람은 박물관 어디에 있으면 좋을까요?'));
+ const o=el('div','opts');
+ rooms.forEach(([id,t,d])=>{const b=el('button',p.room===id?'sel':'',t);b.append(el('small','',d));
+  b.onclick=()=>{plan[n]={...p,room:id,custom:''};save();custom=false;show()};o.append(b)});
+ const ob=el('button',p.custom?'sel':'','✏️ 다른 곳 (내가 직접 쓸래요)');
+ ob.onclick=()=>{custom=true;show()};o.append(ob);c.append(o);
+ if(custom||p.custom){const t=el('input');t.placeholder='어디에 둘까요?';t.value=p.custom||'';t.maxLength=60;
+  t.oninput=()=>{plan[n]={...(plan[n]||{}),room:'custom',custom:t.value};save()};c.append(t)}
+ if(p.room&&p.room!=='unknown'){c.append(el('p','memo','여기에 꼭 놓고 싶은 물건이나 작품이 있어요? (없으면 비워도 돼요)'));
+  const t=el('textarea');t.rows=2;t.maxLength=200;t.value=p.item||'';t.placeholder='예: 중절모와 지팡이';
+  t.oninput=()=>{plan[n]={...(plan[n]||{}),item:t.value};save()};c.append(t)}
+ const r=el('div','row');
+ const back=el('button','ghost','← 이전');back.onclick=()=>{if(i>0){i--;custom=false;show()}};
+ const skip=el('button','ghost','건너뛰기');skip.onclick=()=>{i++;custom=false;show()};
+ const next=el('button','','다음 →');next.onclick=()=>{i++;custom=false;show()};
+ r.append(back,skip,next);c.append(r);v.append(c)}
+function result(){
+ v.append(el('h2','','우리 박물관 계획표 🎉'));
+ const groups=rooms.map(([id,t])=>[id,t,[]]);groups.push(['custom','내가 정한 다른 곳',[]],['none','아직 안 정함',[]]);
+ people.forEach(([n])=>{const p=plan[n];const g=groups.find(x=>x[0]===(p&&p.room?p.room:'none'));g[2].push(n)});
+ groups.forEach(([id,t,l])=>{if(!l.length)return;const d=el('div','room');d.append(el('b','',t+' ('+l.length+')'));
+  l.forEach(n=>{const p=plan[n]||{};d.append(el('div','',n+(id==='custom'&&p.custom?' → '+p.custom:'')+(p.item?'  🏺 '+p.item:'')))});v.append(d)});
+ const r=el('div','row');const a=el('button','ghost','← 다시 보기');a.onclick=()=>{i=0;show()};
+ const d=el('button','','계획 파일로 저장');d.onclick=()=>{const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(plan,null,2)],{type:'application/json'}));l.download='green-star-exhibit-plan.json';l.click()};
+ const rs=el('button','ghost','처음부터');rs.onclick=()=>{if(confirm('다 지우고 처음부터 할까요?')){plan={};save();i=0;show()}};
+ r.append(a,d,rs);v.append(r);v.append(el('p','note','이 기록은 이 기기의 브라우저에 저장돼요.'))}
+show();
+</script></body></html>
