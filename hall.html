@@ -57,7 +57,7 @@ canvas{display:block;touch-action:none}
 #sbody input{font-size:18px;padding:10px}
 #shop .gift{width:min(100%,360px);margin:0 auto}
 #shop .save{color:#fff4c8;font-size:20px}
-#lib[hidden],#books[hidden]{display:none}
+#lib[hidden],#books[hidden],#lopen[hidden],#lvote[hidden]{display:none}
 #lib{position:absolute;top:60px;left:50%;transform:translateX(-50%);width:min(92vw,520px);box-sizing:border-box;padding:12px 16px;border-radius:16px;background:#fff4c8f2;color:#0a2d21;border:3px solid #3f7d3a;font-size:18px;text-align:center;pointer-events:auto}
 #ltitle{font-size:22px}
 #ltext{margin:4px 0 8px}
@@ -72,6 +72,8 @@ canvas{display:block;touch-action:none}
 #bbody input{font-size:18px;padding:10px}
 .stars{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
 #ui .stars button{min-width:0;padding:0;font-size:30px}
+.kinds{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#ui .kinds button.on{background:#d6aa46;color:#0a2d21}
 #fade{position:fixed;inset:0;background:#06140f;opacity:0;pointer-events:none;transition:opacity .6s}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
@@ -87,7 +89,7 @@ canvas{display:block;touch-action:none}
   <div id="find" hidden><div id="fq"></div><div id="fbox"><img id="fimg" alt="명화"></div><div><button id="fnext" hidden>다음 문제 ▶</button> <button id="fclose">닫기</button></div></div>
   <div id="shop" hidden><div class="top"><b>🎁 기념품 가게</b><span id="scoin"></span><button id="sclose">닫기</button></div><div id="sbody"></div></div>
   <div id="qp" hidden><b id="qtitle"></b><div id="qmsg"></div><div id="qopts"></div><small id="qcoin"></small></div>
-  <div id="lib" hidden><b id="ltitle"></b><div id="ltext"></div><button id="lopen"></button></div>
+  <div id="lib" hidden><b id="ltitle"></b><div id="ltext"></div><button id="lopen"></button> <button id="lvote">⭐ 도서관 평가하기</button></div>
   <div id="books" hidden><div class="top"><b id="bname"></b><span id="bcoin"></span><button id="bclose">닫기</button></div><div id="bbody"></div></div>
   <div id="card" hidden><b id="cname"></b><div id="cmemo"></div><div id="cwords"></div>
     <button id="say">✍ 한마디 남기기</button>
@@ -509,6 +511,7 @@ $('sclose').onclick=()=>{$('shop').hidden=true;pending=card=null};
 const openShop=async()=>{try{await document.fonts.load('700 40px "Noto Serif KR"','초록별 박물관 선물 카드 에게 구경 온 친구 관장님이 드려요'+ALL.map(i=>i[2]).join(''))}catch(e){} $('shop').hidden=false;drawShop()};
 // 왕립 독서실: 숲속 독서실. 인물 책장, 내가 읽은 책장, 읽은 책만큼 자라는 이야기 나무
 const X6=150, library=new THREE.Group(); library.position.x=X6; scene.add(library);
+const DESKS=[[-1.75,-3],[1.75,-3],[-1.75,-6.6],[1.75,-6.6]];
 const BOOKS='gsm-books-v1', TREE_Z=-4.2, SPINE=['#8c1f28','#1c3a7a','#147a4a','#96691a','#5b2d6e','#a8481f'];
 function myBooks(){try{const v=JSON.parse(localStorage.getItem(BOOKS));return Array.isArray(v)?v.filter(b=>b&&typeof b.t==='string'&&b.s>=1&&b.s<=5):[]}catch(e){return []}}
 const forestTex=canvasTex(1024,512,g=>{
@@ -562,7 +565,7 @@ function buildLibrary(){
   for(let i=0;i<12;i++){const t=i*Math.PI/6, r=add(new THREE.PlaneGeometry(.07,.24),new THREE.MeshBasicMaterial({color:'#ffb627'}),2.2+Math.cos(t)*.62,3.05+Math.sin(t)*.62,-9.9,library);r.rotation.z=t-Math.PI/2}
   // 나무 책상과 통나무 의자. 책상마다 펼친 책 한 권
   const top=mat('#b9803f',{roughness:.6}), page=mat('#fffaf0'), cover=mat('#1c3a7a');
-  for(const [x,z] of [[-1.75,-3],[1.75,-3],[-1.75,-6.6],[1.75,-6.6]]){
+  for(const [x,z] of DESKS){
     add(new THREE.BoxGeometry(1,.07,.6),top,x,.6,z,library);
     for(const dx of [-.42,.42]) for(const dz of [-.22,.22]) add(new THREE.BoxGeometry(.08,.57,.08),wood,x+dx,.285,z+dz,library);
     add(new THREE.BoxGeometry(.5,.02,.32),cover,x,.645,z,library);
@@ -574,13 +577,35 @@ function buildLibrary(){
 let spot6='', shelfTab='people', openBook=null, draftStars=0, draftTitle='', bookNote='';
 function showLib(k){
   if(k===spot6)return; spot6=k; $('lib').hidden=!k; if(!k)return;
-  $('ltitle').textContent=k==='tree'?'🌳 이야기 나무':k==='people'?'📚 인물 책장':'📗 내가 읽은 책';
-  $('ltext').textContent=k==='tree'?'읽은 책 '+readCount()+'권 · 책을 꽂을 때마다 잎과 열매가 생겨요':k==='people'?'책을 누르면 그 사람 이야기가 열려요':'읽은 책을 꽂으면 WOW 코인 100';
+  $('ltitle').textContent=k==='tree'?'🌳 이야기 나무':k==='desk'?'🪑 독서 책상':k==='people'?'📚 인물 책장':'📗 내가 읽은 책';
+  $('lopen').hidden=k==='desk'; $('lvote').hidden=!(k==='tree'||k==='desk');
+  $('ltext').textContent=k==='desk'?'이 도서관을 평가해 주세요':k==='tree'?'읽은 책 '+readCount()+'권 · 이 도서관을 평가해 주세요':k==='people'?'책을 누르면 그 사람 이야기가 열려요':'읽은 책을 꽂으면 WOW 코인 100';
   $('lopen').textContent=k==='people'?'인물 책 펼치기':'읽은 책 꽂기';
 }
 const closeBooks=()=>{$('books').hidden=true;openBook=null;bookNote=''};
+const REVIEW='gsm-review-v1';
+let rvStars=0, rvKind='좋았어요', rvText='', rvNote='';
+function reviews(){try{const v=JSON.parse(localStorage.getItem(REVIEW));return Array.isArray(v)?v.filter(r=>r&&typeof r.t==='string'&&r.s>=1&&r.s<=5):[]}catch(e){return []}}
+const starText=n=>'★'.repeat(n)+'☆'.repeat(5-n);
+function drawReview(body){
+  $('bname').textContent='⭐ 도서관 평가'; $('bcoin').textContent='';
+  const stars=mk('div',null,'stars');
+  for(let n=1;n<=5;n++){const b=button(n<=rvStars?'★':'☆',()=>{rvStars=n;drawBooks()});b.setAttribute('aria-label','별 '+n+'개');stars.append(b)}
+  const kinds=mk('div',null,'kinds');
+  for(const [k,icon] of [['좋았어요','😊 '],['아쉬워요','🤔 ']]){const b=button(icon+k,()=>{rvKind=k;drawBooks()});if(rvKind===k)b.className='on';b.setAttribute('aria-pressed',rvKind===k);kinds.append(b)}
+  const word=mk('input');word.maxLength=60;word.placeholder=rvKind==='좋았어요'?'좋았던 점을 적어 주세요':'아쉬운 점을 적어 주세요';word.value=rvText;word.oninput=()=>rvText=word.value;
+  body.append(mk('h3','이 도서관은 어땠나요?'),stars,kinds,word,button('남기기',()=>{
+    if(!rvStars) rvNote='별을 눌러 주세요';
+    else{const list=reviews();list.push({s:rvStars,k:rvKind,t:rvText.trim()});
+      try{localStorage.setItem(REVIEW,JSON.stringify(list));rvStars=0;rvText='';rvKind='좋았어요';rvNote='고마워요! 평가를 남겼어요'}catch(e){rvNote='저장하지 못했어요'}}
+    drawBooks()}),mk('div',rvNote));
+  const list=reviews(); if(!list.length)return;
+  body.append(mk('h3','평균 별 '+(list.reduce((a,r)=>a+r.s,0)/list.length).toFixed(1)+' · '+list.length+'명'));
+  for(const r of list.slice(-5).reverse()){const page=mk('div',null,'page');page.append(mk('b',starText(r.s)+' '+(r.k==='아쉬워요'?'아쉬워요':'좋았어요')));if(r.t)page.append(mk('div','“'+r.t+'”'));body.append(page)}
+}
 function drawBooks(){
   const body=$('bbody'); body.replaceChildren(); $('bcoin').textContent='내 WOW 코인 '+balance().toLocaleString();
+  if(shelfTab==='review'){drawReview(body);return}
   const row=names=>{const s=mk('div',null,'shelf');names.forEach(([text,fn],i)=>{const b=button(text,fn);b.style.background=SPINE[i%SPINE.length];s.append(b)});return s};
   if(shelfTab==='people'){
     $('bname').textContent='📚 인물 책장';
@@ -616,6 +641,7 @@ function drawBooks(){
 }
 function saveBooks(list){try{localStorage.setItem(BOOKS,JSON.stringify(list))}catch(e){bookNote='저장하지 못했어요';return false}buildLibrary();spot6='';return true}
 $('lopen').onclick=async()=>{shelfTab=spot6==='people'?'people':'mine';openBook=null;bookNote='';$('books').hidden=false;$('books').scrollTop=0;drawBooks()};
+$('lvote').onclick=()=>{shelfTab='review';openBook=null;rvNote='';$('books').hidden=false;$('books').scrollTop=0;drawBooks()};
 $('bclose').onclick=closeBooks;
 // 층 이동
 let floorNo=1, level=0, moving=false;
@@ -667,7 +693,8 @@ function offer(){
       showInv(best?best.it:null); }
     else if(floorNo===6){ text='🚪 복도로 나가기'; fn=()=>go(2);
       const dir=camera.getWorldDirection(new THREE.Vector3()), x=head.x-X6, dz=TREE_Z-head.z, d=Math.hypot(x,dz);
-      showLib(x<-2&&dir.x<-.6?'people':x>2&&dir.x>.6?'mine':d<2.4&&(-x*dir.x+dz*dir.z)/d>.6?'tree':''); }
+      const desk=DESKS.some(([ax,az])=>{const a=ax-x, b=az-head.z, r=Math.hypot(a,b); return r<1.6&&(a*dir.x+b*dir.z)/r>.6});
+      showLib(x<-2&&dir.x<-.6?'people':x>2&&dir.x>.6?'mine':desk?'desk':d<2.4&&(-x*dir.x+dz*dir.z)/d>.6?'tree':''); }
     else{ const i=ROOMS.findIndex((_,i)=>Math.hypot(head.x-(X2-3.3+i*2.2),head.z+5.2)<2);
       if(i>=0&&head.z<-3){text='🚪 '+ROOMS[i]+' 들어가기';fn=i===0?()=>go(3):i===1?()=>go(4):i===2?()=>go(5):()=>go(6)}
       else{text='⬇ 1층으로 내려가기';fn=()=>go(1)} }
