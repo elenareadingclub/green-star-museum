@@ -32,6 +32,16 @@ canvas{display:block;touch-action:none}
 #fimg{display:block;max-width:94vw;max-height:74vh;touch-action:manipulation}
 .fmark{position:absolute;border:5px solid #ffd95e;border-radius:50%;box-sizing:border-box;box-shadow:0 0 18px #ffd95e;pointer-events:none}
 #act.side{left:16px;transform:none;bottom:130px;font-size:18px!important}
+#qp[hidden]{display:none}
+#qp{position:absolute;top:60px;left:50%;transform:translateX(-50%);width:min(92vw,560px);box-sizing:border-box;padding:12px;border-radius:16px;background:#0d1f3df2;color:#fff;border:3px solid #4fd8ff;font-size:18px;text-align:center;pointer-events:auto}
+#qtitle{font-size:21px;color:#9fe8ff}
+#qmsg{margin:6px 0}
+#qopts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:6px}
+#qopts button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 4px;font-size:16px!important;white-space:normal}
+#qopts img{width:64px;height:76px;object-fit:cover;object-position:top;border-radius:8px}
+#qopts span{font-size:52px;line-height:76px}
+#qopts button:disabled{opacity:.35}
+#qopts button.right:disabled{opacity:1;background:#147a4a!important;border-color:#ffd95e}
 #fade{position:fixed;inset:0;background:#06140f;opacity:0;pointer-events:none;transition:opacity .6s}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
@@ -45,6 +55,7 @@ canvas{display:block;touch-action:none}
     <div id="pbtns"><button id="prate">✍ WOW 점수·한마디</button> <button id="pfind">🔍 찾기 놀이</button></div>
     <div id="pwrite" hidden><div id="pstars"></div><input id="pword" maxlength="60" placeholder="느낀 점 한마디"><button id="psave">저장</button> <button id="pcancel">닫기</button></div></div>
   <div id="find" hidden><div id="fq"></div><div id="fbox"><img id="fimg" alt="명화"></div><div><button id="fnext" hidden>다음 문제 ▶</button> <button id="fclose">닫기</button></div></div>
+  <div id="qp" hidden><b id="qtitle"></b><div id="qmsg"></div><div id="qopts"></div><small id="qcoin"></small></div>
   <div id="card" hidden><b id="cname"></b><div id="cmemo"></div><div id="cwords"></div>
     <button id="say">✍ 한마디 남기기</button>
     <div id="write" hidden><input id="word" maxlength="60" placeholder="구경한 느낌을 한 줄로"><button id="save">남기기</button><button id="cancel">닫기</button></div></div>
@@ -328,6 +339,78 @@ $('fimg').onclick=e=>{if(solved)return;const b=$('fimg').getBoundingClientRect()
   if(hit)done('🎉 찾았어요!',[hit]);
   else if(++misses>=3)done('여기에 있었어요!',q.pts);
   else $('fq').textContent=head2()+'다시 찾아 봐요 · '+q.q};
+// 발명품 전시관: 미래 연구소. 발명품을 보고 3명 중에 고르는 인물 퀴즈, WOW 코인은 도감에 합친다
+const X5=120, lab=new THREE.Group(); lab.position.x=X5; scene.add(lab);
+const QUIZ='gsm-quiz-v1';
+const INV=[
+ {id:'bulb',name:'전구',who:'토머스 에디슨',hint:'미국의 발명가예요. 소리를 녹음하는 축음기도 만들었어요',fact:'에디슨은 수많은 실험 끝에 오래 켜지는 전구를 만들었어요.'},
+ {id:'plane',name:'비행기',who:'라이트 형제',not:['레오나르도 다빈치'],hint:'자전거 가게를 하던 두 형제예요',fact:'1903년 라이트 형제는 동력 비행기를 타고 하늘을 나는 데 성공했어요.'},
+ {id:'braille',name:'점자',who:'루이 브라유',hint:'어릴 때 눈이 보이지 않게 된 프랑스 사람이에요',fact:'점 여섯 개로 글자를 만들어 손끝으로 읽을 수 있게 했어요.'},
+ {id:'motor',name:'교류 전기 모터',who:'니콜라 테슬라',hint:'전기차 회사 이름이 된 발명가예요',fact:'테슬라는 교류 전기로 돌아가는 모터를 만들었어요.'},
+ {id:'wing',name:'비행 기계 설계',who:'레오나르도 다빈치',not:['라이트 형제'],hint:'모나리자를 그린 사람이에요',fact:'다빈치는 새를 살펴보고 하늘을 나는 기계를 설계했어요. 실제로 날지는 못했어요.'},
+ {id:'phone',name:'아이폰',who:'스티브 잡스',hint:'사과 모양 회사를 함께 세운 사람이에요',fact:'2007년 잡스와 애플 팀이 아이폰을 세상에 내놓았어요.'}];
+let invs=[], invCur=null, spin=[];
+const missed=new Set();
+function coins(){try{const v=JSON.parse(localStorage.getItem(QUIZ));return v&&typeof v==='object'?v:{}}catch(e){return {}}}
+const totalCoins=()=>records().length*100+Object.values(coins()).reduce((a,b)=>a+(Number(b)||0),0);
+const silver=mat('#c9d3dc',{metalness:.5,roughness:.35}), dark=mat('#1b2433'), white=mat('#f4f7fb'), blue=new THREE.MeshBasicMaterial({color:'#4fd8ff'}), warm=new THREE.MeshBasicMaterial({color:'#ffe27a'});
+function model(id){
+  const g=new THREE.Group(), box=(w,h,d,m,x=0,y=0,z=0)=>add(new THREE.BoxGeometry(w,h,d),m,x,y,z,g), cyl=(r,h,m,x=0,y=0,z=0)=>add(new THREE.CylinderGeometry(r,r,h,20),m,x,y,z,g), ball=(r,m,x=0,y=0,z=0)=>add(new THREE.SphereGeometry(r,24,16),m,x,y,z,g);
+  if(id==='bulb'){ball(.2,warm,0,.1);cyl(.09,.14,silver,0,-.13);cyl(.065,.05,dark,0,-.22)}
+  else if(id==='plane'){box(.9,.02,.16,white,0,.12);box(.9,.02,.16,white,0,-.08);for(const x of [-.34,-.12,.12,.34])box(.015,.2,.015,dark,x,.02);box(.05,.05,.55,silver,0,-.06,.18);box(.36,.015,.09,white,0,-.04,.46);box(.22,.02,.02,dark,0,.02,-.12)}
+  else if(id==='braille'){box(.4,.56,.05,white);for(const x of [-.08,.08])for(const y of [-.16,0,.16]){ball(.045,dark,x,y,.035);ball(.045,dark,x,y,-.035)}}
+  else if(id==='motor'){const c=cyl(.17,.4,silver);c.rotation.z=Math.PI/2;const a=cyl(.035,.64,dark);a.rotation.z=Math.PI/2;for(const x of [-.12,0,.12]){const t=add(new THREE.TorusGeometry(.18,.02,10,28),mat('#c26a2d',{metalness:.5}),x,0,0,g);t.rotation.y=Math.PI/2}box(.44,.04,.28,dark,0,-.2)}
+  else if(id==='wing'){const wood=mat('#9a6b35'), cloth=mat('#e8d8ae',{side:THREE.DoubleSide});ball(.07,wood);box(.04,.04,.4,wood,0,0,.12);for(const s of [-1,1]){const shape=new THREE.Shape();shape.moveTo(0,0);shape.lineTo(s*.5,.12);shape.lineTo(s*.42,-.1);shape.lineTo(s*.26,-.04);shape.lineTo(s*.16,-.18);shape.lineTo(0,-.08);add(new THREE.ShapeGeometry(shape),cloth,0,.06,0,g);const r=box(.52,.02,.02,wood,s*.25,.12);r.rotation.z=s*.235}}
+  else{box(.3,.58,.045,dark);box(.265,.52,.005,blue,0,0,.026);ball(.022,silver,.08,.22,-.03)}
+  return g;
+}
+const gridTex=canvasTex(256,256,g=>{g.fillStyle='#aab6c4';g.fillRect(0,0,256,256);g.strokeStyle='#6fdcff';g.lineWidth=3;g.strokeRect(0,0,256,256);g.strokeStyle='#8b98a8';g.lineWidth=2;g.strokeRect(20,20,216,216)});
+gridTex.wrapS=gridTex.wrapT=THREE.RepeatWrapping; gridTex.repeat.set(6,8);
+function buildLab(){
+  lab.clear(); invs=[]; spin=[];
+  const plane=(w,h,m,x,y,z,rx,ry)=>{const o=add(new THREE.PlaneGeometry(w,h),m,x,y,z,lab);o.rotation.set(rx,ry,0)};
+  const wall=new THREE.MeshBasicMaterial({color:'#5d6b7e'});
+  plane(9,12,mat('#fff',{map:gridTex,roughness:.3}),0,0,-4,-Math.PI/2,0);
+  plane(9,12,new THREE.MeshBasicMaterial({color:'#1b2433'}),0,3.8,-4,Math.PI/2,0);
+  plane(9,3.8,wall,0,1.9,-10,0,0); plane(9,3.8,wall,0,1.9,2,0,Math.PI);
+  plane(12,3.8,wall,-4.5,1.9,-4,0,Math.PI/2); plane(12,3.8,wall,4.5,1.9,-4,0,-Math.PI/2);
+  for(const y of [.25,2.9]){for(const [x,z,w,d] of [[0,-9.97,9,.02],[0,1.97,9,.02],[-4.47,-4,.02,12],[4.47,-4,.02,12]]) add(new THREE.BoxGeometry(w,.05,d),blue,x,y,z,lab)}
+  for(const z of [-1,-4,-7]) add(new THREE.BoxGeometry(6,.02,.12),white,0,3.77,z,lab);
+  INV.forEach((it,i)=>{
+    const x=i%2?1.9:-1.9, z=-2.4-Math.floor(i/2)*2.6;
+    add(new THREE.CylinderGeometry(.38,.48,.7,32),silver,x,.35,z,lab);
+    const ring=add(new THREE.TorusGeometry(.42,.018,10,48),blue,x,.73,z,lab); ring.rotation.x=Math.PI/2;
+    add(new THREE.CylinderGeometry(.36,.36,.9,32,1,true),new THREE.MeshBasicMaterial({color:'#4fd8ff',transparent:true,opacity:.09,depthWrite:false,side:THREE.DoubleSide}),x,1.18,z,lab);
+    const m=model(it.id); m.position.set(x,1.25,z); lab.add(m); spin.push(m);
+    const label=plate(it.name,.9,.2,{size:48,bg:'#0d1f3d',fg:'#9fe8ff'}); label.position.set(x,.5,z+.5); lab.add(label);
+    invs.push({it,x:X5+x,z});
+  });
+  const sign=plate('누가 만들었을까?',3,.5,{size:120,bg:'#0d1f3d',fg:'#9fe8ff'}); sign.position.set(0,2.4,-9.94); lab.add(sign);
+}
+const mix=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(v=>v[1]);
+const choices={};
+function showInv(it){
+  const key=it?it.id:''; if(key===(invCur?invCur.id:'')) return;
+  invCur=it; $('qp').hidden=!it; if(!it) return; drawQuiz();
+}
+function drawQuiz(msg){
+  const it=invCur, got=coins()[it.id];
+  $('qtitle').textContent=it.name+' — 누가 만들었을까요?';
+  $('qmsg').textContent=got?'정답! '+it.who+'. '+it.fact+' (받은 WOW 코인 '+got+')':msg||(missed.has(it.id)?'힌트: '+it.hint:'3명 중에 골라 보세요');
+  $('qcoin').textContent='내 WOW 코인 '+totalCoins().toLocaleString();
+  if(!choices[it.id]){const others=DATA.seed.map(p=>p.name).filter(n=>n!==it.who&&!(it.not||[]).includes(n));choices[it.id]={names:mix([it.who,...mix(others).slice(0,2)]),out:new Set()}}
+  const c=choices[it.id];
+  $('qopts').replaceChildren(...c.names.map(n=>{
+    const b=document.createElement('button'), known=DATA.portraits.find(x=>x.name===n), face=document.createElement(known?'img':'span'), t=document.createElement('b');
+    if(known){face.src=known.src;face.alt=''}else face.textContent='👤';
+    t.textContent=n; b.append(face,t); b.disabled=!!got||c.out.has(n); if(got&&n===it.who)b.className='right';
+    b.onclick=()=>{
+      if(n===it.who){const all=coins();all[it.id]=missed.has(it.id)?50:100;try{localStorage.setItem(QUIZ,JSON.stringify(all))}catch(e){$('qmsg').textContent='저장하지 못했어요';return}drawQuiz()}
+      else{missed.add(it.id);c.out.add(n);drawQuiz('아쉬워요! 힌트: '+it.hint)}
+    };
+    return b;
+  }));
+}
 // 층 이동
 let floorNo=1, level=0, moving=false;
 const act=$('act'), wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -343,6 +426,8 @@ async function go(to){
     buildGallery();place(X3,0,0);$('msg').textContent='인물 전시관이에요. 초상화 앞으로 가 보세요'}
   else if(to===4){try{await document.fonts.load('700 40px "Noto Serif KR"',DATA.paintings.map(p=>p.title+p.painter+p.country+p.group).join(''))}catch(e){}
     buildArt();place(X4,0,0);$('msg').textContent='명화 전시관이에요. 그림 앞으로 가 보세요'}
+  else if(to===5){try{await document.fonts.load('700 40px "Noto Serif KR"',INV.map(i=>i.name).join('')+'누가 만들었을까?')}catch(e){}
+    buildLab();place(X5,0,0);$('msg').textContent='발명품 전시관이에요. 발명품 앞으로 가 보세요'}
   else if(to===2){place(X2,.6,0);$('msg').textContent='2층이에요. 들어가고 싶은 문 앞으로 가 보세요'}
   else{place(0,-5,0);$('msg').textContent='1층 중앙 전시홀이에요'}
   $('fade').style.opacity=0; await wait(600); moving=false;
@@ -350,6 +435,7 @@ async function go(to){
 // 지금 서 있는 자리에서 할 수 있는 일
 let action=null;
 function offer(){
+  if(floorNo!==5||moving) showInv(null);
   $('act').classList.toggle('side',floorNo>=3);
   if(floorNo!==4||moving){$('pwrite').hidden=true;$('pbtns').hidden=false;$('find').hidden=true;showArt(null)}
   if(floorNo!==3||moving){$('write').hidden=true;$('say').hidden=false;showCard(null)}
@@ -365,8 +451,12 @@ function offer(){
       let best=null,bd=2.3; const dir=camera.getWorldDirection(new THREE.Vector3());
       for(const f of arts){const d=Math.hypot(head.x-f.x,head.z-f.z);if(d<bd&&((f.x-head.x)*dir.x+(f.z-head.z)*dir.z)/d>.6){bd=d;best=f}}
       showArt(best?best.p:null); }
+    else if(floorNo===5){ text='🚪 복도로 나가기'; fn=()=>go(2);
+      let best=null,bd=2.1; const dir=camera.getWorldDirection(new THREE.Vector3());
+      for(const f of invs){const d=Math.hypot(head.x-f.x,head.z-f.z);if(d<bd&&((f.x-head.x)*dir.x+(f.z-head.z)*dir.z)/d>.6){bd=d;best=f}}
+      showInv(best?best.it:null); }
     else{ const i=ROOMS.findIndex((_,i)=>Math.hypot(head.x-(X2-3.3+i*2.2),head.z+5.2)<2);
-      if(i>=0&&head.z<-3){text='🚪 '+ROOMS[i]+' 들어가기';fn=i===0?()=>go(3):i===1?()=>go(4):()=>{$('msg').textContent=ROOMS[i]+'은 준비 중이에요'}}
+      if(i>=0&&head.z<-3){text='🚪 '+ROOMS[i]+' 들어가기';fn=i===0?()=>go(3):i===1?()=>go(4):i===2?()=>go(5):()=>{$('msg').textContent=ROOMS[i]+'은 준비 중이에요'}}
       else{text='⬇ 1층으로 내려가기';fn=()=>go(1)} }
   }
   action=fn; act.hidden=!fn; if(fn&&act.textContent!==text)act.textContent=text;
@@ -398,7 +488,7 @@ function walk(dt){
     x=Math.max(-W/2+.5,Math.min(W/2-.5,x)); z=Math.max(-6,Math.min(Z0-.4,z));
     const gx=x, gz=z-GZ, d=Math.hypot(gx,gz), min=R+.35; if(d<min){x=gx/d*min; z=GZ+gz/d*min}
   }else if(floorNo===2){ x=Math.max(X2-4,Math.min(X2+4,x)); z=Math.max(-4.6,Math.min(1.7,z)) }
-  else{ const X=floorNo===4?X4:X3; x=Math.max(X-3.7,Math.min(X+3.7,x)); z=Math.max(-8.6,Math.min(.9,z)) }
+  else{ const X=floorNo===5?X5:floorNo===4?X4:X3; x=Math.max(X-3.7,Math.min(X+3.7,x)); z=Math.max(-8.6,Math.min(.9,z)) }
   rig.position.x+=x-head.x; rig.position.z+=z-head.z;
 }
 
@@ -419,6 +509,7 @@ renderer.setAnimationLoop(()=>{
   const dt=Math.min(clock.getDelta(),.05);
   if(!renderer.xr.isPresenting) camera.rotation.set(pitch,yaw,0,'YXZ');
   walk(dt);
+  if(floorNo===5) for(const m of spin) m.rotation.y+=dt*.6;
   offer();
   camera.getWorldPosition(head);
   const near=Math.hypot(head.x,head.z-GZ)<2.4;
