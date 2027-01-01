@@ -74,6 +74,21 @@ canvas{display:block;touch-action:none}
 #ui .stars button{min-width:0;padding:0;font-size:30px}
 .kinds{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #ui .kinds button.on{background:#d6aa46;color:#0a2d21}
+/* 핸드폰 세로: 왼쪽 버튼은 세로로 쌓고 방향키는 작게 해서 겹치지 않게 */
+@media (max-width:600px){
+#pad{grid-template-columns:repeat(3,60px);right:10px;bottom:12px}
+#ui #pad button{min-width:0;min-height:60px;padding:0}
+#left{left:10px;bottom:12px;flex-direction:column;align-items:flex-start;max-width:calc(100vw - 222px)}
+#ui #left a,#ui #left button{box-sizing:border-box;min-height:56px;min-width:0;padding:4px 10px;font-size:15px;text-align:center}
+#act,#act.side{bottom:204px}
+#act.side{left:10px}
+}
+@media (max-width:340px){
+#pad{grid-template-columns:repeat(3,52px)}
+#ui #pad button{min-height:52px}
+#left{max-width:calc(100vw - 196px)}
+#ui #left a,#ui #left button{min-height:50px;font-size:13px;padding:2px 6px}
+}
 #fade{position:fixed;inset:0;background:#06140f;opacity:0;pointer-events:none;transition:opacity .6s}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
