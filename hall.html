@@ -42,6 +42,19 @@ canvas{display:block;touch-action:none}
 #qopts span{font-size:52px;line-height:76px}
 #qopts button:disabled{opacity:.35}
 #qopts button.right:disabled{opacity:1;background:#147a4a!important;border-color:#ffd95e}
+#shop[hidden]{display:none}
+#shop{position:fixed;inset:0;z-index:20;overflow-y:auto;background:#0b2a1ff7;color:#fff4c8;padding:12px;box-sizing:border-box;pointer-events:auto;text-align:center;touch-action:pan-y}
+#shop .top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:20px}
+#sbody{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+#sbody h3{margin:10px 0 0}
+.goods{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.goods button{display:flex;flex-direction:column;align-items:center;gap:4px;white-space:normal;font-size:15px!important;padding:8px 4px}
+.goods span{font-size:44px}
+#shop button:disabled{opacity:.4}
+#shop .big{font-size:110px}
+#sbody input{font-size:18px;padding:10px}
+#shop .gift{width:min(100%,360px);margin:0 auto}
+#shop .save{color:#fff4c8;font-size:20px}
 #fade{position:fixed;inset:0;background:#06140f;opacity:0;pointer-events:none;transition:opacity .6s}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
@@ -49,12 +62,13 @@ canvas{display:block;touch-action:none}
 <body>
 <div id="fade"></div>
 <div id="ui">
-  <div id="msg">손가락으로 밀면 둘러보고, 화살표를 누르면 걸어요</div>
+  <div id="msg">손가락으로 밀면 둘러보고, 화살표를 누르면 걸어요 · 왼쪽에 🎁 기념품 가게</div>
   <button id="act" hidden></button>
   <div id="pc" class="panel" hidden><b id="ptitle"></b><div id="pby"></div><div id="pmine"></div>
     <div id="pbtns"><button id="prate">✍ WOW 점수·한마디</button> <button id="pfind">🔍 찾기 놀이</button></div>
     <div id="pwrite" hidden><div id="pstars"></div><input id="pword" maxlength="60" placeholder="느낀 점 한마디"><button id="psave">저장</button> <button id="pcancel">닫기</button></div></div>
   <div id="find" hidden><div id="fq"></div><div id="fbox"><img id="fimg" alt="명화"></div><div><button id="fnext" hidden>다음 문제 ▶</button> <button id="fclose">닫기</button></div></div>
+  <div id="shop" hidden><div class="top"><b>🎁 기념품 가게</b><span id="scoin"></span><button id="sclose">닫기</button></div><div id="sbody"></div></div>
   <div id="qp" hidden><b id="qtitle"></b><div id="qmsg"></div><div id="qopts"></div><small id="qcoin"></small></div>
   <div id="card" hidden><b id="cname"></b><div id="cmemo"></div><div id="cwords"></div>
     <button id="say">✍ 한마디 남기기</button>
@@ -411,6 +425,56 @@ function drawQuiz(msg){
     return b;
   }));
 }
+// 기념품 가게 (1층 입구 옆): WOW 코인으로 사고, 구경 온 사람에게 선물 카드를 만든다
+const SHOP='gsm-shop-v1', SX=-3.2, SZ=-.4;
+const ITEMS=[['명화 기념품',[['umbrella','☂️','별이 빛나는 밤 우산',500],['cup','🌻','해바라기 컵',300],['postcard','🖼️','모나리자 엽서',200]]],
+ ['발명품 장난감',[['keyring','✈️','비행기 열쇠고리',300],['lamp','💡','전구 무드등',400],['robot','🤖','로봇 친구',500]]],
+ ['스포츠 기념품',[['soccer','⚽','축구공',300],['basket','🏀','농구공',300],['towel','🧣','응원 수건',200]]],
+ ['특별한 보물',[['globe','🌍','황금 지구본',3000],['crown','👑','관장님 왕관',3000],['magic','🌌','별이 도는 마법 우산',3000]]]];
+const ALL=ITEMS.flatMap(g=>g[1]);
+function bought(){try{const v=JSON.parse(localStorage.getItem(SHOP));return Array.isArray(v)?v.filter(b=>ALL.some(i=>i[0]===b.id)):[]}catch(e){return []}}
+const balance=()=>totalCoins()-bought().reduce((a,b)=>a+(Number(b.price)||0),0);
+{ const g=new THREE.Group(); g.position.set(SX,0,SZ); g.rotation.y=Math.PI/2; scene.add(g);
+  const wood=mat('#7a4a22'), redm=mat('#8c1f28'), cream=mat('#fff4c8');
+  add(new THREE.BoxGeometry(1.4,.9,.5),wood,0,.45,0,g); add(new THREE.BoxGeometry(1.5,.06,.6),gold,0,.93,0,g);
+  for(const x of [-.72,.72]) add(new THREE.CylinderGeometry(.03,.03,2,10),gold,x,1,-.22,g);
+  for(let i=0;i<8;i++){const a=add(new THREE.BoxGeometry(.2,.05,.7),i%2?cream:redm,-.7+i*.2,2.02,0,g);a.rotation.x=.28}
+  const ball=add(new THREE.SphereGeometry(.13,20,14),cream,-.42,1.09,0,g); add(new THREE.SphereGeometry(.14,20,14),mat('#d6aa46',{metalness:.6,roughness:.3}),.42,1.1,0,g);
+  add(new THREE.ConeGeometry(.2,.2,12),mat('#1c3a7a'),0,1.24,0,g); add(new THREE.CylinderGeometry(.012,.012,.35,8),wood,0,1.1,0,g);
+  document.fonts.load('700 40px "Noto Serif KR"','기념품 가게').catch(()=>{}).then(()=>{const n=plate('기념품 가게',1.2,.28,{size:70});n.position.set(0,2.27,.34);g.add(n)});
+}
+let pending=null, card=null;
+const mk=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+const button=(text,fn,off)=>{const b=mk('button',text);b.onclick=fn;b.disabled=!!off;return b};
+function drawShop(){
+  const have=balance(), body=$('sbody'); $('scoin').textContent='내 WOW 코인 '+have.toLocaleString(); body.replaceChildren();
+  if(card){ const img=mk('img');img.src=card;img.className='gift';img.alt='선물 카드';
+    const a=mk('a','📷 사진으로 저장','save');a.href=card;a.download='초록별_선물카드.png';
+    body.append(img,a,button('가게로 돌아가기',()=>{card=null;drawShop()})); return }
+  if(pending){ const [id,icon,name,price]=pending;
+    const to=mk('input');to.maxLength=12;to.placeholder='받는 사람 (별명)';const msg=mk('input');msg.maxLength=30;msg.placeholder='한마디';
+    body.append(mk('div',icon,'big'),mk('b',name+' · '+price.toLocaleString()+' 코인'),to,msg,button('🎁 사서 선물하기',()=>{
+      if(balance()<price)return; const list=bought(), b={id,price,to:to.value.trim(),msg:msg.value.trim()};list.push(b);
+      try{localStorage.setItem(SHOP,JSON.stringify(list))}catch(e){$('scoin').textContent='저장하지 못했어요';return}
+      pending=null;card=giftCard(b);drawShop()}),button('그만두기',()=>{pending=null;drawShop()})); return }
+  for(const [group,items] of ITEMS){ body.append(mk('h3',group)); const grid=mk('div',null,'goods');
+    for(const it of items){const [id,icon,name,price]=it, b=button(null,()=>{pending=it;drawShop()},have<price);
+      b.append(mk('span',icon),mk('b',name),mk('small',price.toLocaleString()+' 코인'+(have<price?' · '+(price-have).toLocaleString()+' 더':'')));grid.append(b)}
+    body.append(grid) }
+  const list=bought(); if(list.length){ body.append(mk('h3','내가 선물한 것'));
+    for(const b of list.slice().reverse()){const it=ALL.find(i=>i[0]===b.id);body.append(button(it[1]+' '+it[2]+(b.to?' → '+b.to:''),()=>{card=giftCard(b);drawShop()}))} }
+}
+function giftCard(b){
+  const it=ALL.find(i=>i[0]===b.id), c=document.createElement('canvas'); c.width=600;c.height=800; const g=c.getContext('2d');
+  g.fillStyle='#104230';g.fillRect(0,0,600,800);g.fillStyle='#fff4c8';g.fillRect(28,28,544,744);g.strokeStyle='#96691a';g.lineWidth=8;g.strokeRect(46,46,508,708);
+  g.textAlign='center';g.textBaseline='middle';g.fillStyle='#0a2d21';
+  const line=(t,y,size)=>{do{g.font=`700 ${size}px "Noto Serif KR",serif`}while(g.measureText(t).width>470&&--size>14);g.fillText(t,300,y)};
+  line('초록별 박물관 선물 카드',110,38); line(b.to?b.to+'에게':'구경 온 친구에게',190,34);
+  g.font='200px serif';g.fillText(it[1],300,370); line(it[2],530,46); if(b.msg)line('“'+b.msg+'”',610,30); line('SEAN 관장님이 드려요',700,30);
+  return c.toDataURL('image/png');
+}
+$('sclose').onclick=()=>{$('shop').hidden=true;pending=card=null};
+const openShop=async()=>{try{await document.fonts.load('700 40px "Noto Serif KR"','초록별 박물관 선물 카드 에게 구경 온 친구 관장님이 드려요'+ALL.map(i=>i[2]).join(''))}catch(e){} $('shop').hidden=false;drawShop()};
 // 층 이동
 let floorNo=1, level=0, moving=false;
 const act=$('act'), wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -435,6 +499,7 @@ async function go(to){
 // 지금 서 있는 자리에서 할 수 있는 일
 let action=null;
 function offer(){
+  if(floorNo!==1||moving){$('shop').hidden=true;pending=card=null}
   if(floorNo!==5||moving) showInv(null);
   $('act').classList.toggle('side',floorNo>=3);
   if(floorNo!==4||moving){$('pwrite').hidden=true;$('pbtns').hidden=false;$('find').hidden=true;showArt(null)}
@@ -442,7 +507,7 @@ function offer(){
   let text='', fn=null;
   if(!moving){
     camera.getWorldPosition(head);
-    if(floorNo===1){ if(head.z<-4.4&&Math.abs(head.x)<3){text='⬆ 2층 올라가기';fn=()=>go(2)} }
+    if(floorNo===1){ if(head.z<-4.4&&Math.abs(head.x)<3){text='⬆ 2층 올라가기';fn=()=>go(2)} else if(Math.hypot(head.x-SX,head.z-SZ)<2){text='🎁 기념품 가게';fn=openShop} }
     else if(floorNo===3){ text='🚪 복도로 나가기'; fn=()=>go(2);
       let best=null,bd=1.9; const dir=camera.getWorldDirection(new THREE.Vector3()); for(const f of frames){const d=Math.hypot(head.x-f.x,head.z-f.z);if(d<bd&&((f.x-head.x)*dir.x+(f.z-head.z)*dir.z)/d>.6){bd=d;best=f}}
       showCard(best?best.p:null);
