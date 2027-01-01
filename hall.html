@@ -52,6 +52,8 @@ canvas{display:block;touch-action:none}
 .goods span{font-size:44px}
 #shop button:disabled{opacity:.4}
 #shop .big{font-size:110px}
+#sbody .how{display:flex;flex-direction:column;gap:6px;border:2px solid #d6aa46;border-radius:14px;padding:4px 10px 12px}
+#sbody .how a{color:#fff4c8;font-size:18px;padding:8px}
 #sbody input{font-size:18px;padding:10px}
 #shop .gift{width:min(100%,360px);margin:0 auto}
 #shop .save{color:#fff4c8;font-size:20px}
@@ -457,6 +459,14 @@ function drawShop(){
       if(balance()<price)return; const list=bought(), b={id,price,to:to.value.trim(),msg:msg.value.trim()};list.push(b);
       try{localStorage.setItem(SHOP,JSON.stringify(list))}catch(e){$('scoin').textContent='저장하지 못했어요';return}
       pending=null;card=giftCard(b);drawShop()}),button('그만두기',()=>{pending=null;drawShop()})); return }
+  const got=coins(), solved=INV.filter(i=>got[i.id]).length, left=INV.length-solved, how=mk('div',null,'how');
+  const book=mk('a','📖 도감에 새 인물 수집하기');book.href=$('book').getAttribute('href');
+  how.append(mk('h3','🪙 코인 모으는 곳'),
+    mk('div','💡 2층 발명품 전시관 퀴즈 · 한 문제에 100 (틀린 뒤 맞히면 50)'),
+    mk('small',left?'남은 문제 '+left+'개 · 최대 '+(left*100)+' 코인':'퀴즈 6문제를 모두 풀었어요!'),
+    button('💡 퀴즈 풀러 가기',()=>{$('shop').hidden=true;pending=card=null;go(5)},!left),
+    mk('div','📖 100인 도감 · 새 인물 한 명에 100 (지금 '+records().length+'명)'),book);
+  body.append(how);
   for(const [group,items] of ITEMS){ body.append(mk('h3',group)); const grid=mk('div',null,'goods');
     for(const it of items){const [id,icon,name,price]=it, b=button(null,()=>{pending=it;drawShop()},have<price);
       b.append(mk('span',icon),mk('b',name),mk('small',price.toLocaleString()+' 코인'+(have<price?' · '+(price-have).toLocaleString()+' 더':'')));grid.append(b)}
